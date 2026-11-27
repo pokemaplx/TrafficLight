@@ -26,7 +26,6 @@ let historyItems = [];
 
 const $ = (id) => /** @type {HTMLElement} */ (document.getElementById(id));
 const $input = (id) => /** @type {HTMLInputElement} */ (document.getElementById(id));
-const $select = (id) => /** @type {HTMLSelectElement} */ (document.getElementById(id));
 const $textarea = (id) => /** @type {HTMLTextAreaElement} */ (document.getElementById(id));
 const $btn = (id) => /** @type {HTMLButtonElement} */ (document.getElementById(id));
 
@@ -123,7 +122,11 @@ export function initSender() {
   const senderView = $("sender-view");
   const targetTabsEl = $("sender-target-tabs");
   const agentDotEl = $("sender-agent-dot");
-  const agentSelectEl = $select("sender-agent-select");
+  const agentDropdownEl = $("sender-agent-dropdown");
+  const agentTriggerEl = $btn("sender-agent-trigger");
+  const agentTriggerDotEl = $("sender-agent-trigger-dot");
+  const agentLabelEl = $("sender-agent-label");
+  const agentMenuEl = $("sender-agent-menu");
   const moveEl = $input("sender-move");
   const endpointEl = $input("sender-endpoint");
   const secretEl = $input("sender-secret");
@@ -159,6 +162,7 @@ export function initSender() {
   // Restore saved connection config
   const saved = loadSavedConfig();
   currentTarget = saved.target === "rotom" ? "rotom" : "mitm";
+  let selectedAgentId = typeof saved.agentId === "string" ? saved.agentId : "";
   moveEl.checked = Boolean(saved.move);
   endpointEl.value = saved.endpoint ?? "ws://127.0.0.1:7071/control";
   secretEl.value = saved.secret ?? "";
@@ -174,7 +178,7 @@ export function initSender() {
   const persist = () => {
     saveConfig({
       target: currentTarget,
-      agentId: agentSelectEl.value,
+      agentId: selectedAgentId,
       move: moveEl.checked,
       endpoint: endpointEl.value.trim(),
       secret: secretEl.value,
@@ -208,27 +212,76 @@ export function initSender() {
     if (btn) setTarget(btn.getAttribute("data-target") || "mitm");
   });
 
+  function closeAgentMenu() {
+    agentMenuEl.hidden = true;
+    agentTriggerEl.setAttribute("aria-expanded", "false");
+  }
+
+  agentTriggerEl.addEventListener("click", (event) => {
+    event.stopPropagation();
+    const nextOpen = agentMenuEl.hidden;
+    agentMenuEl.hidden = !nextOpen;
+    agentTriggerEl.setAttribute("aria-expanded", String(nextOpen));
+  });
+
+  document.addEventListener("pointerdown", (event) => {
+    if (!agentMenuEl.hidden && !agentDropdownEl.contains(/** @type {Node} */ (event.target))) {
+      closeAgentMenu();
+    }
+  });
+
   function renderAgents() {
-    const prev = agentSelectEl.value || saved.agentId || "";
-    agentDotEl.classList.toggle("online", connectedAgents.length > 0);
-    if (!connectedAgents.length) {
-      const opt = document.createElement("option");
-      opt.value = "";
-      opt.textContent = "No MITM device connected";
-      agentSelectEl.replaceChildren(opt);
+    const hasAgents = connectedAgents.length > 0;
+    agentDotEl.classList.toggle("online", hasAgents);
+    agentTriggerDotEl.classList.toggle("online", hasAgents);
+
+    if (!hasAgents) {
+      selectedAgentId = "";
+      agentLabelEl.textContent = "No MITM device connected";
+      const empty = document.createElement("div");
+      empty.className = "sender-dropdown-empty";
+      empty.textContent = "No MITM device connected";
+      agentMenuEl.replaceChildren(empty);
       return;
     }
-    agentSelectEl.replaceChildren(
+
+    if (!selectedAgentId || !connectedAgents.some((a) => a.id === selectedAgentId)) {
+      selectedAgentId = connectedAgents[0].id;
+    }
+    agentLabelEl.textContent = selectedAgentId;
+
+    agentMenuEl.replaceChildren(
       ...connectedAgents.map((a) => {
-        const opt = document.createElement("option");
-        opt.value = a.id;
-        opt.textContent = a.id;
-        return opt;
+        const item = document.createElement("button");
+        item.type = "button";
+        item.role = "option";
+        const isSel = a.id === selectedAgentId;
+        item.className = "sender-dropdown-item" + (isSel ? " selected" : "");
+        item.setAttribute("aria-selected", String(isSel));
+
+        const dot = document.createElement("span");
+        dot.className = "agent-dot online";
+        const name = document.createElement("span");
+        name.className = "sender-dropdown-item-name";
+        name.textContent = a.id;
+        item.append(dot, name);
+
+        if (isSel) {
+          const check = document.createElement("span");
+          check.className = "sender-dropdown-check";
+          check.textContent = "✓";
+          item.append(check);
+        }
+
+        item.addEventListener("click", () => {
+          selectedAgentId = a.id;
+          persist();
+          renderAgents();
+          closeAgentMenu();
+        });
+        return item;
       }),
     );
-    if (prev && connectedAgents.some((a) => a.id === prev)) {
-      agentSelectEl.value = prev;
-    }
   }
   renderAgentsHook = renderAgents;
   renderAgents();
@@ -245,7 +298,7 @@ export function initSender() {
     }
   }
 
-  for (const el of [agentSelectEl, moveEl, endpointEl, secretEl, workerEl, deviceEl, latEl, lngEl, timeoutEl, methodIdEl, payloadEl]) {
+  for (const el of [moveEl, endpointEl, secretEl, workerEl, deviceEl, latEl, lngEl, timeoutEl, methodIdEl, payloadEl]) {
     el.addEventListener("change", persist);
   }
   injectEl.addEventListener("change", persist);
@@ -580,7 +633,7 @@ export function initSender() {
       return;
     }
     const endpoint = endpointEl.value.trim();
-    const agentId = agentSelectEl.value.trim();
+    const agentId = selectedAgentId.trim();
     if (currentTarget === "rotom" && !endpoint) {
       toast("Enter a Rotom WebSocket endpoint");
       endpointEl.focus();

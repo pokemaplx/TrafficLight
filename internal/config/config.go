@@ -19,6 +19,8 @@ type Config struct {
 	// Host and Port of the receiver, where mitms send their traffic
 	Host string
 	Port int
+	// ReceiverURL overrides the receiver address shown in the web UI (useful behind a domain/proxy)
+	ReceiverURL string
 
 	// every request the receiver gets is passed on to this url too, i.e. a Golbat's /raw.
 	// Empty: don't forward
@@ -109,6 +111,8 @@ func (c *Config) set(key string, value string) error {
 		c.Host = value
 	case "port":
 		c.Port, err = integer(key, value)
+	case "receiver_url":
+		c.ReceiverURL = strings.TrimRight(strings.TrimSpace(value), "/")
 	case "forward_url":
 		c.ForwardURL = strings.TrimSpace(value)
 	case "forward_token":

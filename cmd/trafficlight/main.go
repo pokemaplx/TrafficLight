@@ -102,12 +102,16 @@ func run() error {
 	case "web":
 		limit := int64(cfg.WebMaxMemoryMB) << 20
 		limitMemory(limit)
+		receiverURL := cfg.ReceiverURL
+		if receiverURL == "" {
+			receiverURL = web.ReceiverURL(cfg.Host, cfg.Port)
+		}
 		options := web.Options{
 			Host:        cfg.WebHost,
 			Password:    cfg.WebPassword,
 			MaxRecords:  cfg.WebMaxRecords,
 			MaxBytes:    limit,
-			ReceiverURL: web.ReceiverURL(cfg.Host, cfg.Port),
+			ReceiverURL: receiverURL,
 		}
 		if cfg.DatabaseURL != "" {
 			archive, err := mariadb.Open(cfg.DatabaseURL)

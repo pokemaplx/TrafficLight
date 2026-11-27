@@ -236,12 +236,17 @@
         </div>
       </div>
 
-      <label class="sender-field sender-field-agent target-mitm-only">
+      <div class="sender-field sender-field-agent target-mitm-only">
         <span>Connected Device</span>
-        <select id="sender-agent-select">
-          <option value="">No MITM device connected</option>
-        </select>
-      </label>
+        <div class="sender-dropdown" id="sender-agent-dropdown">
+          <button id="sender-agent-trigger" class="sender-dropdown-trigger" type="button" aria-haspopup="listbox" aria-expanded="false">
+            <span class="agent-dot" id="sender-agent-trigger-dot" aria-hidden="true"></span>
+            <span class="sender-dropdown-label" id="sender-agent-label">No MITM device connected</span>
+            <svg class="chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg>
+          </button>
+          <div class="sender-dropdown-menu" id="sender-agent-menu" role="listbox" hidden></div>
+        </div>
+      </div>
 
       <label class="check sender-move-check target-mitm-only" title="Move the in-game GPS to Lat/Lng before executing the RPC">
         <input type="checkbox" class="cb" id="sender-move"><span>Move GPS</span>

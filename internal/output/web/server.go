@@ -189,12 +189,28 @@ func truthy(value json.RawMessage) bool {
 }
 
 func (s *Server) hello() []byte {
+	return s.helloFor(nil)
+}
+
+func (s *Server) helloFor(request *http.Request) []byte {
+	receiver := s.options.ReceiverURL
+	if strings.Contains(receiver, "<your computer's IP>") && request != nil && request.Host != "" {
+		host := hostname(request.Host)
+		if host != "" && host != "localhost" && host != "127.0.0.1" && host != "::1" {
+			scheme := "http"
+			forwarded, _, _ := strings.Cut(request.Header.Get("X-Forwarded-Proto"), ",")
+			if request.TLS != nil || strings.EqualFold(strings.TrimSpace(forwarded), "https") {
+				scheme = "https"
+			}
+			receiver = scheme + "://" + request.Host
+		}
+	}
 	message, _ := json.Marshal(map[string]any{
 		"type":        "hello",
 		"session":     s.session,
 		"paused":      s.paused,
 		"max_records": s.options.MaxRecords,
-		"receiver":    s.options.ReceiverURL,
+		"receiver":    receiver,
 		"auth":        s.auth.enabled,
 		"saved":       s.store.savedIDs(),
 		"agents":      s.agents.list(),
@@ -219,7 +235,7 @@ func (s *Server) handleWebsocket(w http.ResponseWriter, request *http.Request) {
 	// can't miss or double a record
 	client := newClient(conn)
 	s.mu.Lock()
-	client.push(event{kind: eventMessage, message: s.hello()})
+	client.push(event{kind: eventMessage, message: s.helloFor(request)})
 	client.push(event{kind: eventHistory, records: s.store.snapshot()})
 	s.clients[client] = struct{}{}
 	s.mu.Unlock()
