@@ -1586,6 +1586,11 @@ body.view-sender .traffic-only { display: none !important; }
   padding: 0 14px;
 }
 
+.sender-send-btn .i {
+  color: var(--accent-ink);
+  stroke: var(--accent-ink);
+}
+
 .sender-send-btn:hover:not(:disabled) {
   border-color: transparent;
   background: var(--accent);
