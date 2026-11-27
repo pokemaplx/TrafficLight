@@ -36,6 +36,7 @@ import { prefs, savePrefs } from "./prefs.js";
 import { parseQuery } from "./query.js";
 import { addRecords, dropRecords, resetRecords } from "./records.js";
 import { acceptSuggestion, applySearch, focusSearch, hideSuggestions, moveSuggestion, setSearch, toggleSavedFilter, updateSuggestions } from "./search.js";
+import { initSender, updateSenderAgents } from "./sender.js";
 import { connect, send } from "./socket.js";
 import { edgePosition, followEdge } from "./sort.js";
 import { state } from "./state.js";
@@ -626,6 +627,7 @@ document.addEventListener("keydown", (event) => {
     return;
   }
   // checkboxes keep the focus after a click, shortcuts should keep working then
+  if (document.body.classList.contains("view-sender")) return;
   if (event.isComposing || event.target.closest?.("input:not([type=checkbox]), textarea, select")) return;
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
     event.preventDefault();
@@ -666,8 +668,12 @@ export function handleMessage(message) {
       setPaused(message.paused);
       resetRecords();
       applySavedSet(message.saved ?? []);
+      updateSenderAgents(message.agents ?? []);
       break;
     }
+    case "agents":
+      updateSenderAgents(message.agents ?? []);
+      break;
     case "history":
       addRecords(message.records, true, message.dropped);
       rebindTabs();
@@ -726,4 +732,5 @@ renderTabs();
 renderPanes();
 readHash();
 renderList();
+initSender();
 connect(handleMessage);

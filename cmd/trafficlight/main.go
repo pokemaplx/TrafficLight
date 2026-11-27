@@ -124,6 +124,7 @@ func run() error {
 			return fmt.Errorf("Couldn't read the saved requests from the database: %w", err)
 		}
 		traffic.Sink = ui.Add
+		traffic.AgentWS = ui.HandleAgentWS
 
 		if err := listen("web UI", cfg.WebHost, cfg.WebPort, ui); err != nil {
 			return err

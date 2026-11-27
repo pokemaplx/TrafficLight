@@ -10,6 +10,7 @@ import (
 	_ "embed"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -307,4 +308,42 @@ func (r *Registry) RequestType(method int32) protoreflect.MessageDescriptor {
 // ResponseType is the message a method's response is, or nil if the protos don't know the method
 func (r *Registry) ResponseType(method int32) protoreflect.MessageDescriptor {
 	return r.responses[method]
+}
+
+// ListMethods returns every known method sorted by its numeric ID.
+func (r *Registry) ListMethods() []Method {
+	ids := make(map[int32]struct{}, len(r.methods))
+	for id := range r.methods {
+		ids[id] = struct{}{}
+	}
+	for id := range r.requests {
+		ids[id] = struct{}{}
+	}
+	for id := range r.responses {
+		ids[id] = struct{}{}
+	}
+	out := make([]Method, 0, len(ids))
+	for id := range ids {
+		m := Method{
+			ID:   id,
+			Name: r.methods[id],
+		}
+		if req := r.requests[id]; req != nil {
+			m.Request = string(req.Name())
+		}
+		if resp := r.responses[id]; resp != nil {
+			m.Response = string(resp.Name())
+		}
+		out = append(out, m)
+	}
+	slices.SortFunc(out, func(a, b Method) int {
+		if a.ID < b.ID {
+			return -1
+		}
+		if a.ID > b.ID {
+			return 1
+		}
+		return 0
+	})
+	return out
 }

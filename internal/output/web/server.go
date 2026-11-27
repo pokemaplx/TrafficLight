@@ -54,6 +54,7 @@ type Server struct {
 	archive archive.Store
 	// held while a saved request is written to or deleted from the archive
 	archiving sync.Mutex
+	agents    *agentHub
 
 	// guards everything below. Nothing slow ever happens while it is held: records are only
 	// decoded by whoever writes them to a browser
@@ -71,6 +72,7 @@ func New(options Options) *Server {
 		options: options,
 		auth:    newAuth(options.Password),
 		archive: options.Archive,
+		agents:  newAgentHub(),
 		session: hex.EncodeToString(session),
 		store:   newStore(options.MaxRecords, options.MaxBytes),
 		clients: map[*client]struct{}{},
@@ -88,6 +90,10 @@ func New(options Options) *Server {
 	mux.HandleFunc("GET /api/records/{id}/{index}", s.handleProto)
 	mux.HandleFunc("GET /api/export", s.handleExport)
 	mux.HandleFunc("POST /api/export", s.handleExportIDs)
+	mux.HandleFunc("GET /api/sender/methods", s.handleSenderMethods)
+	mux.HandleFunc("GET /api/sender/template/{method}", s.handleSenderTemplate)
+	mux.HandleFunc("GET /api/sender/agents", s.handleSenderAgents)
+	mux.HandleFunc("POST /api/sender/send", s.handleSenderSend)
 	mux.HandleFunc("GET /api/session", func(w http.ResponseWriter, _ *http.Request) {
 		// only reachable with a valid session, see loginRequired
 		w.WriteHeader(http.StatusNoContent)
@@ -191,6 +197,7 @@ func (s *Server) hello() []byte {
 		"receiver":    s.options.ReceiverURL,
 		"auth":        s.auth.enabled,
 		"saved":       s.store.savedIDs(),
+		"agents":      s.agents.list(),
 	})
 	return message
 }

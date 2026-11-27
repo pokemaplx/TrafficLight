@@ -79,6 +79,9 @@ and traffic starts showing up. No configuration is needed for that. Running it o
   without ever making your MITM wait for it. → [Traffic](docs/traffic.md)
 - **Requests worth keeping.** Save one and it is never dropped. With a MariaDB it is still there
   after a restart. → [Saved requests](docs/web-ui.md#keeping-requests)
+- **Send requests from the UI.** Build and dispatch PoGO RPC requests directly from the **Sender**
+  tab (with auto-generated JSON templates, presets, and decoded responses) through any compatible
+  MITM or via a Rotom WebSocket endpoint. → [RPC Sender](docs/sender.md)
 
 ## Configuration
 
@@ -108,6 +111,7 @@ next to where you run it, or set the option as an environment variable: `web_pas
 | | |
 | --- | --- |
 | [The web UI](docs/web-ui.md) | filtering, tabs, diff, saving, exporting, keyboard shortcuts |
+| [RPC Sender](docs/sender.md) | sending requests from the UI via a compatible MITM or Rotom WebSocket, and how to add MITM support |
 | [Traffic](docs/traffic.md) | what a MITM has to send, forwarding, and the limits on requests |
 | [Deployment](docs/deployment.md) | Docker, Coolify, a password and a domain, a database |
 | [Memory](docs/memory.md) | what Traffic Light uses, how to limit it, how to see where it goes |

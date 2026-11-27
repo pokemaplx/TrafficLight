@@ -31,11 +31,18 @@ type Receiver struct {
 	Forward func(body []byte)
 	// Sink gets every rpc. The protos' bytes are its to keep
 	Sink func(request traffic.Request)
+	// AgentWS optionally accepts reverse WebSocket connections from compatible MITM agents
+	// so the Sender tab can execute RPCs directly on connected devices.
+	AgentWS http.HandlerFunc
 
 	bodies sync.Pool
 }
 
 func (r *Receiver) ServeHTTP(w http.ResponseWriter, request *http.Request) {
+	if request.URL.Path == "/agent/ws" && r.AgentWS != nil {
+		r.AgentWS(w, request)
+		return
+	}
 	if request.URL.Path != "/" {
 		http.NotFound(w, request)
 		return
