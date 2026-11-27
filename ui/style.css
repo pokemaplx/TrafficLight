@@ -1166,7 +1166,6 @@ p.login-error { margin-top: 10px; }
   .main { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 55%) 1px minmax(0, 1fr); }
   .splitter { cursor: default; pointer-events: none; }
   .splitter::before { display: none; }
-  .sender-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); }
 }
 
 /* ---------- view switcher & sender tab ---------- */
@@ -1729,3 +1728,236 @@ body.view-sender .traffic-only { display: none !important; }
 
 .sender-history-item.ok { border-color: color-mix(in srgb, var(--ok) 35%, var(--border)); }
 .sender-history-item.bad { border-color: color-mix(in srgb, var(--bad) 35%, var(--border)); }
+
+/* ---------- sender responsive (tablet & mobile) ---------- */
+
+@media (max-width: 960px) {
+  .sender-view {
+    overflow-y: auto;
+    overflow-x: hidden;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .sender-conn-bar {
+    flex: none;
+    padding: 10px 12px;
+  }
+
+  .sender-presets {
+    flex: none;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding: 8px 12px;
+  }
+
+  .sender-presets::-webkit-scrollbar {
+    display: none;
+  }
+
+  .sender-presets-label,
+  .sender-presets-sep,
+  .sender-preset {
+    flex: none;
+    white-space: nowrap;
+  }
+
+  .sender-body {
+    flex: none;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto;
+  }
+
+  .sender-pane {
+    overflow: visible;
+  }
+
+  .sender-editor {
+    min-height: 200px;
+    max-height: 45vh;
+    resize: vertical;
+  }
+
+  .sender-rich-output,
+  .sender-output {
+    min-height: 220px;
+    max-height: 60vh;
+  }
+
+  .sender-resp-empty {
+    min-height: 160px;
+    padding: 20px 16px;
+  }
+}
+
+@media (max-width: 640px) {
+  .toolbar {
+    padding: 8px 10px;
+    gap: 6px;
+  }
+
+  .sender-conn-bar {
+    padding: 8px 10px;
+    gap: 8px;
+  }
+
+  .sender-field-target,
+  .sender-field-agent,
+  .sender-field-endpoint {
+    flex: 1 1 100%;
+  }
+
+  .sender-target-tabs {
+    width: 100%;
+    display: flex;
+  }
+
+  .sender-target-tabs button {
+    flex: 1;
+    justify-content: center;
+  }
+
+  .sender-field-secret,
+  .sender-field-worker,
+  .sender-field-device,
+  .sender-field-coord {
+    flex: 1 1 calc(50% - 4px);
+  }
+
+  .sender-field-timeout {
+    flex: 1 1 96px;
+  }
+
+  .sender-move-check {
+    height: 34px;
+    align-self: flex-end;
+  }
+
+  .sender-field input,
+  .sender-field select,
+  .sender-dropdown-trigger {
+    height: 34px;
+    font-size: 13px;
+  }
+
+  .sender-pane-head {
+    flex-wrap: wrap;
+    padding: 8px 10px;
+    gap: 6px 8px;
+  }
+
+  .sender-pane-head .grow {
+    display: none;
+  }
+
+  .sender-resp-stats {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .sender-resp-tabs {
+    order: 10;
+    flex: 1 1 100%;
+    display: flex;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .sender-resp-tabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  .sender-resp-tabs button {
+    flex: 1 0 auto;
+    justify-content: center;
+  }
+
+  .sender-format-tabs {
+    margin-left: auto;
+  }
+
+  .sender-method-row {
+    flex-wrap: wrap;
+    padding: 8px 10px 6px;
+    gap: 8px;
+  }
+
+  .sender-field-method-search {
+    flex: 1 1 100%;
+  }
+
+  .sender-field-method-id {
+    flex: 1 1 110px;
+  }
+
+  #sender-template-btn {
+    height: 34px;
+    flex: 0 0 auto;
+  }
+
+  .sender-meta-line {
+    padding: 0 10px 6px;
+    white-space: normal;
+    line-height: 1.4;
+  }
+
+  .sender-editor {
+    margin: 0 10px;
+    min-height: 180px;
+    font-size: 13px;
+  }
+
+  .sender-fields-box {
+    margin: 8px 10px 0;
+  }
+
+  .sender-actions {
+    flex-wrap: wrap;
+    padding: 10px;
+    gap: 8px;
+  }
+
+  .sender-actions .grow {
+    display: none;
+  }
+
+  .sender-send-btn {
+    width: 100%;
+    height: 36px;
+    justify-content: center;
+  }
+
+  .sender-resp-tools {
+    flex-wrap: wrap;
+    padding: 6px 10px;
+  }
+
+  .sender-resp-error {
+    margin: 8px 10px 0;
+  }
+
+  .sender-output {
+    padding: 10px;
+    font-size: 12px;
+  }
+
+  .sender-history {
+    padding: 7px 10px;
+  }
+
+  .statusbar {
+    padding: 4px 10px;
+    gap: 8px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .statusbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .statusbar .status-item {
+    white-space: nowrap;
+  }
+}
