@@ -1732,6 +1732,11 @@ body.view-sender .traffic-only { display: none !important; }
 /* ---------- sender responsive (tablet & mobile) ---------- */
 
 @media (max-width: 960px) {
+  html, body {
+    height: 100%;
+    height: 100dvh;
+  }
+
   .sender-view {
     overflow-y: auto;
     overflow-x: hidden;
@@ -1795,6 +1800,12 @@ body.view-sender .traffic-only { display: none !important; }
   .toolbar {
     padding: 8px 10px;
     gap: 6px;
+  }
+
+  body.view-sender #pause-btn,
+  body.view-sender #clear-btn,
+  body.view-sender #export-btn {
+    display: none;
   }
 
   .sender-conn-bar {
