@@ -232,6 +232,7 @@
             <span class="agent-dot" id="sender-agent-dot" aria-hidden="true"></span>
             MITM
           </button>
+          <button type="button" role="tab" data-target="zygarde" aria-selected="false">Zygarde</button>
           <button type="button" role="tab" data-target="rotom" aria-selected="false">Rotom WS</button>
         </div>
       </div>
@@ -248,7 +249,12 @@
         </div>
       </div>
 
-      <label class="check sender-move-check target-mitm-only" title="Move the in-game GPS to Lat/Lng before executing the RPC">
+      <label class="sender-field sender-field-endpoint target-zygarde-only" hidden>
+        <span>Zygarde HTTP URL</span>
+        <input id="sender-zygarde-url" type="text" spellcheck="false" autocomplete="off" placeholder="http://192.168.1.50:8080">
+      </label>
+
+      <label class="check sender-move-check target-move-only" title="Move the in-game GPS to Lat/Lng before executing the RPC">
         <input type="checkbox" class="cb" id="sender-move"><span>Move GPS</span>
       </label>
 

@@ -231,16 +231,26 @@ func (s *Server) handleSenderSend(w http.ResponseWriter, request *http.Request) 
 		}
 	}
 
-	var wsURL string
-	if target == "rotom" {
+	var wsURL, zygardeBaseURL string
+	switch target {
+	case "rotom":
 		var err error
 		wsURL, err = normalizeRotomWSURL(req.Endpoint)
 		if err != nil {
 			writeSenderJSON(w, http.StatusBadRequest, senderResponse{OK: false, Error: err.Error()})
 			return
 		}
-	} else if target != "mitm" {
-		writeSenderJSON(w, http.StatusBadRequest, senderResponse{OK: false, Error: fmt.Sprintf("unsupported target %q (expected mitm or rotom)", target)})
+	case "zygarde":
+		var err error
+		zygardeBaseURL, err = normalizeHTTPBaseURL(req.Endpoint)
+		if err != nil {
+			writeSenderJSON(w, http.StatusBadRequest, senderResponse{OK: false, Error: err.Error()})
+			return
+		}
+	case "mitm":
+		// reverse WebSocket agent
+	default:
+		writeSenderJSON(w, http.StatusBadRequest, senderResponse{OK: false, Error: fmt.Sprintf("unsupported target %q (expected mitm, zygarde, or rotom)", target)})
 		return
 	}
 
@@ -278,9 +288,12 @@ func (s *Server) handleSenderSend(w http.ResponseWriter, request *http.Request) 
 		rpcResult *rotomCallResult
 		rpcErr    error
 	)
-	if target == "mitm" {
+	switch target {
+	case "mitm":
 		rpcResult, rpcErr = s.agents.exec(ctx, strings.TrimSpace(req.AgentID), int32(req.Method), reqBytes, req.Move, req.Lat, req.Lng, timeout)
-	} else {
+	case "zygarde":
+		rpcResult, rpcErr = sendZygardeRPC(ctx, zygardeBaseURL, strings.TrimSpace(req.Secret), int32(req.Method), reqBytes, req.Move, req.Lat, req.Lng)
+	default:
 		rpcResult, rpcErr = sendRotomRPC(ctx, rotomCall{
 			WSURL:    wsURL,
 			Secret:   strings.TrimSpace(req.Secret),
@@ -346,6 +359,118 @@ func writeSenderJSON(w http.ResponseWriter, status int, payload any) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(payload)
+}
+
+func normalizeHTTPBaseURL(raw string) (string, error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return "", errors.New("Zygarde HTTP endpoint is required (e.g. http://192.168.1.50:8080)")
+	}
+	u, err := url.Parse(raw)
+	if err != nil || u.Host == "" {
+		return "", fmt.Errorf("invalid Zygarde endpoint %q", raw)
+	}
+	switch strings.ToLower(u.Scheme) {
+	case "http", "https":
+	default:
+		return "", fmt.Errorf("unsupported Zygarde scheme %q (use http:// or https://)", u.Scheme)
+	}
+	u.Path = strings.TrimSuffix(strings.TrimRight(u.Path, "/"), "/api/rpc/send")
+	u.RawQuery = ""
+	u.Fragment = ""
+	return strings.TrimRight(u.String(), "/"), nil
+}
+
+func sendZygardeRPC(ctx context.Context, baseURL, secret string, method int32, reqBytes []byte, move bool, lat, lng float64) (*rotomCallResult, error) {
+	client := &http.Client{}
+
+	if move && (lat != 0 || lng != 0) {
+		moveBody, _ := json.Marshal(map[string]any{"lat": lat, "lon": lng})
+		moveReq, err := http.NewRequestWithContext(ctx, http.MethodPost, baseURL+"/api/map/move", bytes.NewReader(moveBody))
+		if err == nil {
+			moveReq.Header.Set("Content-Type", "application/json")
+			if secret != "" {
+				moveReq.Header.Set("Authorization", "Bearer "+secret)
+			}
+			if resp, mErr := client.Do(moveReq); mErr == nil {
+				_, _ = io.Copy(io.Discard, resp.Body)
+				_ = resp.Body.Close()
+			}
+		}
+	}
+
+	bodyJSON, _ := json.Marshal(map[string]any{
+		"method":  method,
+		"bodyHex": hex.EncodeToString(reqBytes),
+	})
+	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, baseURL+"/api/rpc/send", bytes.NewReader(bodyJSON))
+	if err != nil {
+		return nil, err
+	}
+	httpReq.Header.Set("Content-Type", "application/json")
+	if secret != "" {
+		httpReq.Header.Set("Authorization", "Bearer "+secret)
+	}
+
+	resp, err := client.Do(httpReq)
+	if err != nil {
+		return nil, fmt.Errorf("connect to Zygarde %s: %w", baseURL, err)
+	}
+	defer resp.Body.Close()
+
+	rawBody, err := io.ReadAll(io.LimitReader(resp.Body, 16<<20))
+	if err != nil {
+		return nil, fmt.Errorf("read Zygarde response: %w", err)
+	}
+
+	var zResp struct {
+		OK          bool   `json:"ok"`
+		Status      int32  `json:"status"`
+		StatusName  string `json:"statusName"`
+		ResponseHex string `json:"responseHex"`
+		Responses   []struct {
+			Size int    `json:"size"`
+			Hex  string `json:"hex"`
+		} `json:"responses"`
+		Error string `json:"error"`
+	}
+	if err := json.Unmarshal(rawBody, &zResp); err != nil {
+		if resp.StatusCode >= 400 {
+			return nil, fmt.Errorf("Zygarde HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(rawBody)))
+		}
+		return nil, fmt.Errorf("decode Zygarde JSON: %w", err)
+	}
+	if resp.StatusCode >= 400 {
+		msg := zResp.Error
+		if msg == "" {
+			msg = strings.TrimSpace(string(rawBody))
+		}
+		return nil, fmt.Errorf("Zygarde HTTP %d: %s", resp.StatusCode, msg)
+	}
+
+	respHex := strings.TrimSpace(zResp.ResponseHex)
+	if respHex == "" && len(zResp.Responses) > 0 {
+		respHex = strings.TrimSpace(zResp.Responses[0].Hex)
+	}
+	var payload []byte
+	if respHex != "" {
+		decoded, decErr := hex.DecodeString(respHex)
+		if decErr != nil {
+			return nil, fmt.Errorf("decode Zygarde responseHex: %w", decErr)
+		}
+		payload = decoded
+	}
+
+	mitmErr := zResp.Error
+	if !zResp.OK && mitmErr == "" && zResp.StatusName != "" {
+		mitmErr = zResp.StatusName
+	}
+	return &rotomCallResult{
+		MitmStatus: int32(resp.StatusCode),
+		RpcStatus:  zResp.Status,
+		MitmError:  mitmErr,
+		Payload:    payload,
+	}, nil
 }
 
 func normalizeRotomWSURL(raw string) (string, error) {

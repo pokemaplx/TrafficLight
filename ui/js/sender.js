@@ -127,6 +127,7 @@ export function initSender() {
   const agentTriggerDotEl = $("sender-agent-trigger-dot");
   const agentLabelEl = $("sender-agent-label");
   const agentMenuEl = $("sender-agent-menu");
+  const zygardeUrlEl = $input("sender-zygarde-url");
   const moveEl = $input("sender-move");
   const endpointEl = $input("sender-endpoint");
   const secretEl = $input("sender-secret");
@@ -162,9 +163,10 @@ export function initSender() {
 
   // Restore saved connection config
   const saved = loadSavedConfig();
-  currentTarget = saved.target === "rotom" ? "rotom" : "mitm";
+  currentTarget = saved.target === "rotom" || saved.target === "zygarde" ? saved.target : "mitm";
   let selectedAgentId = typeof saved.agentId === "string" ? saved.agentId : "";
   moveEl.checked = Boolean(saved.move);
+  zygardeUrlEl.value = saved.zygardeUrl ?? "http://127.0.0.1:8080";
   endpointEl.value = saved.endpoint ?? "ws://127.0.0.1:7071/control";
   secretEl.value = saved.secret ?? "";
   workerEl.value = saved.workerId ?? "trafficlight-sender";
@@ -181,6 +183,7 @@ export function initSender() {
       target: currentTarget,
       agentId: selectedAgentId,
       move: moveEl.checked,
+      zygardeUrl: zygardeUrlEl.value.trim(),
       endpoint: endpointEl.value.trim(),
       secret: secretEl.value,
       workerId: workerEl.value.trim(),
@@ -195,15 +198,21 @@ export function initSender() {
   };
 
   function setTarget(target) {
-    currentTarget = target === "rotom" ? "rotom" : "mitm";
+    currentTarget = target === "rotom" || target === "zygarde" ? target : "mitm";
     for (const btn of targetTabsEl.querySelectorAll("[data-target]")) {
       btn.setAttribute("aria-selected", String(btn.getAttribute("data-target") === currentTarget));
     }
     for (const el of senderView.querySelectorAll(".target-mitm-only")) {
       /** @type {HTMLElement} */ (el).hidden = currentTarget !== "mitm";
     }
+    for (const el of senderView.querySelectorAll(".target-zygarde-only")) {
+      /** @type {HTMLElement} */ (el).hidden = currentTarget !== "zygarde";
+    }
     for (const el of senderView.querySelectorAll(".target-rotom-only")) {
       /** @type {HTMLElement} */ (el).hidden = currentTarget !== "rotom";
+    }
+    for (const el of senderView.querySelectorAll(".target-move-only")) {
+      /** @type {HTMLElement} */ (el).hidden = currentTarget === "rotom";
     }
     persist();
   }
@@ -303,7 +312,7 @@ export function initSender() {
     }
   }
 
-  for (const el of [moveEl, endpointEl, secretEl, workerEl, deviceEl, latEl, lngEl, timeoutEl, methodIdEl, payloadEl]) {
+  for (const el of [zygardeUrlEl, moveEl, endpointEl, secretEl, workerEl, deviceEl, latEl, lngEl, timeoutEl, methodIdEl, payloadEl]) {
     el.addEventListener("change", persist);
   }
   injectEl.addEventListener("change", persist);
@@ -752,11 +761,16 @@ export function initSender() {
       methodIdEl.focus();
       return;
     }
-    const endpoint = endpointEl.value.trim();
+    const endpoint = currentTarget === "zygarde" ? zygardeUrlEl.value.trim() : endpointEl.value.trim();
     const agentId = selectedAgentId.trim();
     if (currentTarget === "rotom" && !endpoint) {
       toast("Enter a Rotom WebSocket endpoint");
       endpointEl.focus();
+      return;
+    }
+    if (currentTarget === "zygarde" && !endpoint) {
+      toast("Enter a Zygarde HTTP URL");
+      zygardeUrlEl.focus();
       return;
     }
     if (currentTarget === "mitm" && !agentId && connectedAgents.length === 0) {

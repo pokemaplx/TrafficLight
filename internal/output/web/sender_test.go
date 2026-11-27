@@ -242,3 +242,60 @@ func TestSenderMITMAgentWS(t *testing.T) {
 		t.Fatalf("unexpected mitm sender response: %#v", resp)
 	}
 }
+
+func TestSenderZygardeHTTP(t *testing.T) {
+	var moved bool
+	var gotMethod int
+	var gotBodyHex string
+
+	mockZygarde := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/map/move":
+			moved = true
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(`{"ok":true,"lat":41.651905,"lon":-0.862491,"spoofing":true}`))
+		case "/api/rpc/send":
+			var body struct {
+				Method  int    `json:"method"`
+				BodyHex string `json:"bodyHex"`
+			}
+			_ = json.NewDecoder(r.Body).Decode(&body)
+			gotMethod = body.Method
+			gotBodyHex = body.BodyHex
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(`{"ok":true,"method":620500,"requestSize":2,"status":1,"statusName":"Success","responseHex":"08011005","responseSize":4}`))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer mockZygarde.Close()
+
+	srv := New(Options{Host: "127.0.0.1", MaxRecords: 100})
+	reqBody := `{
+		"target": "zygarde",
+		"endpoint": "` + mockZygarde.URL + `",
+		"move": true,
+		"lat": 41.651905,
+		"lng": -0.862491,
+		"method": 620500,
+		"payload_format": "hex",
+		"payload": "0a00",
+		"timeout_sec": 5,
+		"inject_into_log": true
+	}`
+	req := httptest.NewRequest(http.MethodPost, "http://127.0.0.1/api/sender/send", strings.NewReader(reqBody))
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+	srv.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, body=%s", rec.Code, rec.Body.String())
+	}
+	var resp senderResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("unmarshal: %v", err)
+	}
+	if !resp.OK || !moved || gotMethod != 620500 || gotBodyHex != "0a00" || resp.ResponseHex != "08011005" {
+		t.Fatalf("unexpected zygarde result: moved=%v method=%d hex=%q resp=%#v", moved, gotMethod, gotBodyHex, resp)
+	}
+}
