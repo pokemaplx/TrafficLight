@@ -1371,8 +1371,24 @@ body.view-sender .traffic-only { display: none !important; }
   transition: background .1s;
 }
 
-.sender-dropdown-item:hover {
+.sender-dropdown-item:hover,
+.sender-dropdown-item.active {
   background: var(--hover);
+}
+
+.sender-method-menu {
+  max-height: 280px;
+}
+
+.sender-method-opt-id {
+  min-width: 56px;
+  color: var(--accent);
+  font-weight: 600;
+  flex: none;
+}
+
+.sender-field-method-search input {
+  width: 100%;
 }
 
 .sender-dropdown-item.selected {

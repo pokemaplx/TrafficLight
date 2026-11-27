@@ -135,9 +135,10 @@ export function initSender() {
   const latEl = $input("sender-lat");
   const lngEl = $input("sender-lng");
   const timeoutEl = $input("sender-timeout");
+  const methodDropdownEl = $("sender-method-dropdown");
   const methodSearchEl = $input("sender-method-search");
+  const methodMenuEl = $("sender-method-menu");
   const methodIdEl = $input("sender-method-id");
-  const datalistEl = $("sender-methods-datalist");
   const templateBtn = $btn("sender-template-btn");
   const methodMetaEl = $("sender-method-meta");
   const payloadEl = $textarea("sender-payload");
@@ -225,8 +226,12 @@ export function initSender() {
   });
 
   document.addEventListener("pointerdown", (event) => {
-    if (!agentMenuEl.hidden && !agentDropdownEl.contains(/** @type {Node} */ (event.target))) {
+    const target = /** @type {Node} */ (event.target);
+    if (!agentMenuEl.hidden && !agentDropdownEl.contains(target)) {
       closeAgentMenu();
+    }
+    if (!methodMenuEl.hidden && !methodDropdownEl.contains(target)) {
+      methodMenuEl.hidden = true;
     }
   });
 
@@ -355,6 +360,96 @@ export function initSender() {
     if (btn) setRespTab(btn.getAttribute("data-resp-tab") || "json");
   });
 
+  let methodHighlightIdx = -1;
+  /** @type {MethodItem[]} */
+  let filteredMethodItems = [];
+
+  function renderMethodMenu(query) {
+    const q = (query || "").trim().toLowerCase();
+    if (!allMethods.length) {
+      methodMenuEl.hidden = true;
+      return;
+    }
+    const matches = [];
+    for (const m of allMethods) {
+      if (
+        !q ||
+        String(m.id).includes(q) ||
+        (m.name && m.name.toLowerCase().includes(q)) ||
+        (m.request_message && m.request_message.toLowerCase().includes(q))
+      ) {
+        matches.push(m);
+        if (matches.length >= 60) break;
+      }
+    }
+    filteredMethodItems = matches;
+    methodHighlightIdx = matches.length ? 0 : -1;
+
+    if (!matches.length) {
+      const empty = document.createElement("div");
+      empty.className = "sender-dropdown-empty";
+      empty.textContent = "No matching RPC methods";
+      methodMenuEl.replaceChildren(empty);
+      methodMenuEl.hidden = false;
+      return;
+    }
+
+    const curId = Number(methodIdEl.value);
+    methodMenuEl.replaceChildren(
+      ...matches.map((m, idx) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.role = "option";
+        const isSel = m.id === curId;
+        btn.className =
+          "sender-dropdown-item" +
+          (isSel ? " selected" : "") +
+          (idx === methodHighlightIdx ? " active" : "");
+        btn.dataset.idx = String(idx);
+
+        const idSpan = document.createElement("span");
+        idSpan.className = "sender-method-opt-id";
+        idSpan.textContent = String(m.id);
+
+        const nameSpan = document.createElement("span");
+        nameSpan.className = "sender-dropdown-item-name";
+        nameSpan.textContent = m.name || "(unnamed)";
+
+        btn.append(idSpan, nameSpan);
+        if (isSel) {
+          const check = document.createElement("span");
+          check.className = "sender-dropdown-check";
+          check.textContent = "✓";
+          btn.append(check);
+        }
+        btn.addEventListener("mousedown", (e) => {
+          e.preventDefault();
+          selectMethodItem(m);
+        });
+        return btn;
+      }),
+    );
+    methodMenuEl.hidden = false;
+  }
+
+  function selectMethodItem(m) {
+    methodIdEl.value = String(m.id);
+    methodSearchEl.value = m.name ? `${m.id} — ${m.name}` : String(m.id);
+    methodMenuEl.hidden = true;
+    persist();
+    void loadTemplate(m.id, false);
+  }
+
+  function updateMethodHighlight(delta) {
+    if (!filteredMethodItems.length) return;
+    methodHighlightIdx = (methodHighlightIdx + delta + filteredMethodItems.length) % filteredMethodItems.length;
+    const children = methodMenuEl.querySelectorAll(".sender-dropdown-item");
+    children.forEach((el, i) => {
+      el.classList.toggle("active", i === methodHighlightIdx);
+      if (i === methodHighlightIdx) el.scrollIntoView({ block: "nearest" });
+    });
+  }
+
   async function loadMethods() {
     methodsLoaded = true;
     try {
@@ -367,14 +462,6 @@ export function initSender() {
       const data = await response.json();
       allMethods = Array.isArray(data.methods) ? data.methods : [];
       methodsById = new Map(allMethods.map((m) => [m.id, m]));
-
-      const frag = document.createDocumentFragment();
-      for (const m of allMethods) {
-        const opt = document.createElement("option");
-        opt.value = m.name ? `${m.id} — ${m.name}` : String(m.id);
-        frag.appendChild(opt);
-      }
-      datalistEl.replaceChildren(frag);
 
       const curId = Number(methodIdEl.value);
       if (curId > 0) {
@@ -393,6 +480,39 @@ export function initSender() {
       methodSearchEl.value = m.name ? `${m.id} — ${m.name}` : String(m.id);
     }
   }
+
+  methodSearchEl.addEventListener("focus", () => {
+    renderMethodMenu(methodSearchEl.value.includes(" — ") ? "" : methodSearchEl.value);
+  });
+
+  methodSearchEl.addEventListener("input", () => {
+    renderMethodMenu(methodSearchEl.value);
+  });
+
+  methodSearchEl.addEventListener("keydown", (event) => {
+    if (methodMenuEl.hidden) {
+      if (event.key === "ArrowDown") {
+        event.preventDefault();
+        renderMethodMenu(methodSearchEl.value.includes(" — ") ? "" : methodSearchEl.value);
+      }
+      return;
+    }
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      updateMethodHighlight(1);
+    } else if (event.key === "ArrowUp") {
+      event.preventDefault();
+      updateMethodHighlight(-1);
+    } else if (event.key === "Enter") {
+      if (methodHighlightIdx >= 0 && filteredMethodItems[methodHighlightIdx]) {
+        event.preventDefault();
+        selectMethodItem(filteredMethodItems[methodHighlightIdx]);
+      }
+    } else if (event.key === "Escape") {
+      event.preventDefault();
+      methodMenuEl.hidden = true;
+    }
+  });
 
   methodSearchEl.addEventListener("change", () => {
     const raw = methodSearchEl.value.trim();

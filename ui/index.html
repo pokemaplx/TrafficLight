@@ -310,11 +310,13 @@
         </div>
 
         <div class="sender-method-row">
-          <label class="sender-field sender-field-method-search">
+          <div class="sender-field sender-field-method-search">
             <span>Method</span>
-            <input id="sender-method-search" type="text" list="sender-methods-datalist" spellcheck="false" autocomplete="off" placeholder="Search method name or ID… (e.g. 620601 or GET_PLAYER)">
-            <datalist id="sender-methods-datalist"></datalist>
-          </label>
+            <div class="sender-dropdown" id="sender-method-dropdown">
+              <input id="sender-method-search" type="text" spellcheck="false" autocomplete="off" placeholder="Search method name or ID… (e.g. 620601 or GET_PLAYER)">
+              <div class="sender-dropdown-menu sender-method-menu" id="sender-method-menu" role="listbox" hidden></div>
+            </div>
+          </div>
           <label class="sender-field sender-field-method-id">
             <span>ID</span>
             <input id="sender-method-id" type="number" min="1" placeholder="620601">
