@@ -1661,6 +1661,23 @@ body.view-sender .traffic-only { display: none !important; }
   color: var(--text-2);
 }
 
+.sender-resp-tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+  flex: none;
+}
+
+.sender-rich-output {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  background: var(--bg);
+}
+
 .sender-output {
   flex: 1;
   min-height: 0;

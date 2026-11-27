@@ -1,5 +1,10 @@
 // @ts-check
 import { copy } from "./clipboard.js";
+import { JSON_SYNTAX } from "./constants.js";
+import { highlightCode } from "./highlight.js";
+import { makeSection, setSectionOpen } from "./inspector.js";
+import { prefs, savePrefs } from "./prefs.js";
+import { setNodeOpen, setNodeOpenDeep } from "./tree.js";
 import { toast, ui } from "./ui.js";
 
 const STORAGE_KEY = "trafficlight_sender";
@@ -13,7 +18,7 @@ let methodsById = new Map();
 let methodsLoaded = false;
 let currentTarget = "mitm";
 let currentFormat = "json";
-let currentRespTab = "json";
+let currentRespTab = "tree";
 let sending = false;
 /** @type {Array<{ id: string, remote_addr?: string, connected_at?: number }>} */
 let connectedAgents = [];
@@ -83,6 +88,13 @@ function buildPreset(key, latInput, lngInput) {
         useTemplateIfAvailable: true,
         payload: JSON.stringify({ imageId: "", poiId: "", vote: true }, null, 2),
       };
+    case "wayfarer_add_photo":
+      return {
+        method: 620100,
+        format: "json",
+        useTemplateIfAvailable: true,
+        payload: JSON.stringify({ poiId: "", asyncFileUpload: true }, null, 2),
+      };
     case "wayfarer_edit_text":
       return {
         method: 620101,
@@ -151,15 +163,78 @@ export function initSender() {
   const sendLabelEl = $("sender-send-label");
   const formatTabsEl = $("sender-format-tabs");
   const respTabsEl = $("sender-resp-tabs");
+  const respToolsEl = $("sender-resp-tools");
+  const expandBtn = $btn("sender-expand-btn");
+  const collapseBtn = $btn("sender-collapse-btn");
+  const typesToggleEl = $input("sender-types-toggle");
   const copyBtn = $btn("sender-copy-btn");
   const statusBadgeEl = $("sender-status-badge");
   const respStatsEl = $("sender-resp-stats");
   const respErrorEl = $("sender-resp-error");
   const respEmptyEl = $("sender-resp-empty");
+  const richOutputEl = $("sender-rich-output");
   const outputEl = $("sender-output");
   const historyWrapEl = $("sender-history");
   const historyListEl = $("sender-history-list");
   const presetsEl = $("sender-presets");
+  const senderSectionState = new Map();
+
+  typesToggleEl.checked = Boolean(prefs.types);
+  typesToggleEl.addEventListener("change", () => {
+    prefs.types = typesToggleEl.checked;
+    savePrefs();
+    ui.typesToggle.checked = prefs.types;
+    richOutputEl.classList.toggle("no-types", !prefs.types);
+    for (const body of ui.panes.querySelectorAll(".pane-body")) body.classList.toggle("no-types", !prefs.types);
+  });
+
+  expandBtn.addEventListener("click", () => {
+    for (const section of richOutputEl.querySelectorAll(".section")) {
+      setSectionOpen(section, true);
+      for (const node of section.querySelectorAll(".tree > .tn")) setNodeOpenDeep(node, true);
+    }
+  });
+
+  collapseBtn.addEventListener("click", () => {
+    for (const section of richOutputEl.querySelectorAll(".section")) {
+      for (const node of section.querySelectorAll(".tree > .tn")) setNodeOpenDeep(node, false);
+    }
+  });
+
+  richOutputEl.addEventListener("click", (event) => {
+    const target = /** @type {HTMLElement | null} */ (event.target);
+    if (!target) return;
+
+    const copyButton = target.closest("[data-copy]");
+    if (copyButton) {
+      const section = /** @type {any} */ (copyButton.closest(".section"));
+      const message = section?._message;
+      if (!message) return;
+      const format = copyButton.getAttribute("data-copy");
+      const text =
+        format === "json"
+          ? JSON.stringify(message.json ?? null, null, 2)
+          : format === "text"
+            ? message.text
+            : message.base64;
+      copy(text, `${message.name || "message"} as ${format === "json" ? "JSON" : format}`);
+      return;
+    }
+
+    const head = target.closest(".section-head");
+    if (head && head.parentElement) {
+      setSectionOpen(head.parentElement, !head.parentElement.classList.contains("open"));
+      return;
+    }
+
+    const line = target.closest(".tl.x");
+    if (line && line.parentElement && !window.getSelection()?.toString()) {
+      const node = line.parentElement;
+      const open = !node.classList.contains("open");
+      if (event.altKey) setNodeOpenDeep(node, open);
+      else setNodeOpen(node, open);
+    }
+  });
 
   // Restore saved connection config
   const saved = loadSavedConfig();
@@ -491,6 +566,7 @@ export function initSender() {
   }
 
   methodSearchEl.addEventListener("focus", () => {
+    if (!methodsLoaded) void loadMethods();
     renderMethodMenu(methodSearchEl.value.includes(" — ") ? "" : methodSearchEl.value);
   });
 
@@ -662,6 +738,7 @@ export function initSender() {
     if (!lastResult) return "";
     const respMsg = lastResult.decoded?.response;
     switch (currentRespTab) {
+      case "tree":
       case "json":
         if (respMsg && respMsg.json !== undefined) return JSON.stringify(respMsg.json, null, 2);
         return JSON.stringify(lastResult.decoded ?? lastResult, null, 2);
@@ -679,14 +756,51 @@ export function initSender() {
   function renderResponseOutput() {
     if (!lastResult) {
       respEmptyEl.hidden = false;
+      respToolsEl.hidden = true;
+      richOutputEl.hidden = true;
       outputEl.hidden = true;
       copyBtn.disabled = true;
       return;
     }
     respEmptyEl.hidden = true;
-    outputEl.hidden = false;
     copyBtn.disabled = false;
-    outputEl.textContent = currentCopyText() || "(empty)";
+
+    const detail = lastResult.decoded;
+    const isRichTab = currentRespTab === "tree" || currentRespTab === "json" || currentRespTab === "text";
+
+    if (isRichTab && detail && (detail.response || detail.request)) {
+      respToolsEl.hidden = currentRespTab !== "tree";
+      typesToggleEl.checked = Boolean(prefs.types);
+      outputEl.hidden = true;
+      richOutputEl.hidden = false;
+      richOutputEl.classList.toggle("no-types", !prefs.types);
+
+      const context = { terms: [], matcher: null, matchesOnly: false };
+      const fakeTab = { view: currentRespTab, sectionState: senderSectionState };
+      const inner = detail.proxy || detail;
+      const sections = [];
+      if (inner.request) sections.push(makeSection(fakeTab, "Request", inner.request, false, context));
+      if (inner.response) sections.push(makeSection(fakeTab, "Response", inner.response, true, context));
+      if (detail.proxy) {
+        if (detail.request) sections.push(makeSection(fakeTab, "Proxy request", detail.request, false, context));
+        if (detail.response) sections.push(makeSection(fakeTab, "Proxy response", detail.response, false, context));
+      }
+      richOutputEl.replaceChildren(...sections);
+      richOutputEl.scrollTop = 0;
+      return;
+    }
+
+    respToolsEl.hidden = true;
+    richOutputEl.hidden = true;
+    outputEl.hidden = false;
+    const rawText = currentCopyText() || "(empty)";
+    if (currentRespTab === "tree" || currentRespTab === "json") {
+      outputEl.className = "sender-output code";
+      outputEl.innerHTML = highlightCode(rawText, JSON_SYNTAX[0], JSON_SYNTAX[1], []);
+    } else {
+      outputEl.className = "sender-output";
+      outputEl.textContent = rawText;
+    }
   }
 
   function renderResult(res) {

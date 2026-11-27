@@ -294,6 +294,7 @@
       <button type="button" class="mini sender-preset" data-preset="wayfarer_pois">Wayfarer POIs (620601)</button>
       <button type="button" class="mini sender-preset" data-preset="wayfarer_images">POI Images (620500)</button>
       <button type="button" class="mini sender-preset" data-preset="wayfarer_vote">Vote Image (620501)</button>
+      <button type="button" class="mini sender-preset" data-preset="wayfarer_add_photo">Add Photo (620100)</button>
       <button type="button" class="mini sender-preset" data-preset="wayfarer_edit_text">Edit Text (620101)</button>
       <button type="button" class="mini sender-preset" data-preset="wayfarer_edit_loc">Edit Location (620102)</button>
       <button type="button" class="mini sender-preset" data-preset="wayfarer_takedown">Takedown (620103)</button>
@@ -358,7 +359,8 @@
           <span class="sender-resp-stats" id="sender-resp-stats"></span>
           <div class="grow"></div>
           <div class="tabs sender-resp-tabs" id="sender-resp-tabs" role="tablist" aria-label="Response view">
-            <button type="button" role="tab" data-resp-tab="json" aria-selected="true">JSON</button>
+            <button type="button" role="tab" data-resp-tab="tree" aria-selected="true">Tree</button>
+            <button type="button" role="tab" data-resp-tab="json" aria-selected="false">JSON</button>
             <button type="button" role="tab" data-resp-tab="text" aria-selected="false">Text</button>
             <button type="button" role="tab" data-resp-tab="base64" aria-selected="false">Base64</button>
             <button type="button" role="tab" data-resp-tab="hex" aria-selected="false">Hex</button>
@@ -366,14 +368,23 @@
           <button id="sender-copy-btn" class="mini" type="button" disabled>Copy</button>
         </div>
 
+        <div class="sender-resp-tools" id="sender-resp-tools" hidden>
+          <button class="mini" id="sender-expand-btn" type="button" title="Expand everything (Alt+click expands one node)">Expand all</button>
+          <button class="mini" id="sender-collapse-btn" type="button">Collapse all</button>
+          <label class="check small" title="Show the type of every field">
+            <input type="checkbox" class="cb" id="sender-types-toggle"><span>Types</span>
+          </label>
+        </div>
+
         <div class="sender-resp-error" id="sender-resp-error" hidden></div>
 
         <div class="sender-resp-empty" id="sender-resp-empty">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4 20-7Z"/></svg>
           <div class="title">No response yet</div>
-          <div>Configure your Rotom WebSocket endpoint, pick a method or preset, and press <kbd>Ctrl</kbd>+<kbd>Enter</kbd> to send.</div>
+          <div>Select a target, pick a method or preset, and press <kbd>Ctrl</kbd>+<kbd>Enter</kbd> to send.</div>
         </div>
 
+        <div class="sender-rich-output pane-body" id="sender-rich-output" hidden></div>
         <pre class="sender-output" id="sender-output" hidden></pre>
 
         <div class="sender-history" id="sender-history" hidden>
